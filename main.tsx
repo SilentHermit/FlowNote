@@ -55,7 +55,15 @@ function start(scope='전체'){go(2);launch(scope)}
 function grade(ok:boolean){const t=Date.now();set({...s,cards:s.cards.map(c=>c===item?{...c,wrong:!ok,n:ok?Math.min(4,c.n+1):0,d:t+(ok?days[c.n]*86400000:600000),m:c.m+Number(!ok)}:c),log:[...s.log,t]});reveal(false);tick(t)}
 function audio(c:Card,rate:number){
  if(!window.speechSynthesis)return alert('이 브라우저에서 음성을 지원하지 않습니다.')
- speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(c.f);u.lang=codes[c.l];u.rate=rate*s.speed;u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))alert('언어 음성과 음량을 확인하세요.')};speechSynthesis.speak(u)
+ speechSynthesis.cancel()
+ const lang=codes[c.l]
+ const text=c.l===1?c.f.replace(/(明後日|明明日|明日香|明日葉)|明日/gu,(match)=>match==='明日'?'あした':match):c.f
+ const voices=speechSynthesis.getVoices()
+ const voice=voices.find(v=>v.lang.replace('_','-').toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.split(/[-_]/)[0].toLowerCase()===lang.slice(0,2))
+ if(c.l===1&&voices.length&&!voice)return alert('일본어 음성을 찾지 못했어요. 기기 음성 합성 설정에서 일본어 음성을 설치한 뒤 다시 열어 주세요.')
+ const u=new SpeechSynthesisUtterance(text)
+ if(voice)u.voice=voice
+ u.lang=lang;u.rate=rate*s.speed;u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))alert('언어 음성과 음량을 확인하세요.')};speechSynthesis.speak(u)
 }
 function buttons(c:Card,add=false){const has=s.cards.find(b=>same(b,c));return <div className="actions"><button aria-label="즐겨찾기" aria-pressed={!!has?.star} onClick={()=>star(c)}>{has?.star?"★":"☆"}</button><button onClick={()=>audio(c,1)}><Volume2/>듣기</button><button onClick={()=>audio(c,.65)}><Turtle/>느리게</button><button onClick={()=>rehearse(c)}><Mic/>따라 말하기</button>{add&&<button disabled={!!has} onClick={()=>save(c)}>{has?<Check/>:<Plus/>}{has?'저장됨':'저장'}</button>}</div>}
 function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='FlowNote-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
@@ -90,7 +98,7 @@ return <main><header><b><img src="./180.png" alt=""/>FlowNote</b><select aria-la
 {tab===1&&<Translate camera={()=>go(7)} switchTo={n=>set({...s,lang:n})} {...{l,deck,buttons,save,remember}} history={s.history.filter(c=>c.l===l)} remove={c=>set({...s,history:s.history.filter(b=>b!==c)})} autoSave={s.remember}/>}
 {tab===2&&quiz&&<Quiz deck={deck} first={quiz} mark={mark} play={c=>audio(c,1)} exit={()=>go(2)}/>}{tab===2&&!quiz&&<><h1>오늘의 복습</h1><button className="primary" onClick={()=>start()}>맞춤 퀴즈 시작</button><div className="actions"><button onClick={()=>start("오답 노트")}>오답 노트 풀기</button></div><section className="center">{item?<><span className="pill">{name} · {due.length}개 남음</span><h3>{item.k}</h3>{show?<><hr/><h3 className="blue">{item.f}</h3>{buttons(item)}<button className="primary" onClick={()=>grade(true)}>기억했어요 · {days[item.n]}일 뒤</button><div className="actions"><button onClick={()=>grade(false)}>다시 연습 · 10분 뒤</button></div></>:<><p>{name}로 먼저 말해 보세요.</p><button className="primary" onClick={()=>reveal(true)}>정답 확인</button></>}</>:<><Check/><h3>지금 복습할 카드가 없어요</h3>{deck.length>0&&<p>다음 복습 · {new Date(Math.min(...deck.map(c=>c.d))).toLocaleString('ko-KR')}</p>}<button className="primary" onClick={()=>go(1)}>표현 추가하기</button></>}</section></>}
 {tab===3&&<><h1>보관함 · {deck.length}</h1><div className="actions">{['전체','단어장','문장함','즐겨찾기','오답 노트'].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>choose(f)}>{f}</button>)}</div><button className="primary" style={{marginBottom:14}} onClick={()=>start(filter)}>{filter} 퀴즈</button><input placeholder="단어 또는 문장 검색"  value={q} onChange={e=>search(e.target.value)}/>{deck.filter(c=>filter==="전체"||(filter==="단어장"?c.word:filter==="문장함"?!c.word:filter==="즐겨찾기"?c.star:c.wrong)).filter(c=>(c.k+' '+c.f).toLowerCase().includes(q.toLowerCase())).map((c,i)=><section key={i}><div className="row"><small>{c.d<=now?'복습 가능':date(c.d)+' 복습'} · 다시 연습 {c.m}회</small><button aria-label="카드 삭제" onClick={()=>confirm('이 카드를 삭제할까요?')&&set({...s,cards:s.cards.filter(x=>x!==c)})}><Trash2/></button></div><h3>{c.f}</h3><p>{c.k}</p>{buttons(c)}<div className="actions"><button onClick={()=>{set({...s,cards:s.cards.map(x=>x===c?{...x,d:-Date.now()}:x)});go(2)}}>지금 복습</button></div></section>)}{!deck.length&&<button className="primary" onClick={()=>go(1)}>첫 표현 추가</button>}</>}
-{tab===4&&<><h1>설정</h1><section><b>FlowNote 1.0 · 학습 설정</b>
+{tab===4&&<><h1>설정</h1><section><b>FlowNote 1.0.1 · 학습 설정</b>
 <label className="row">하루 목표<select value={s.goal} onChange={e=>set({...s,goal:+e.target.value})}>{[3,5,10,15,20,30].map(n=><option key={n} value={n}>{n}회</option>)}</select></label>
 <label className="row">발음 속도<select value={s.speed} onChange={e=>set({...s,speed:+e.target.value})}>{[.6,.8,1,1.2,1.5].map(n=><option key={n} value={n}>{n}배</option>)}</select></label>
 <label><input type="checkbox" style={{width:20}} checked={s.remember} onChange={e=>set({...s,remember:e.target.checked})}/> 번역 기록 자동 저장</label>
@@ -346,3 +354,4 @@ function Talk({l,scene,back,buttons}:{l:number,scene:number,back:()=>void,button
  <button className="primary" disabled={busy||!draft.trim()||!key} onClick={send}>{busy?'답변 준비 중…':key?'보내기':'상단에서 Gemini 키를 입력하세요'}</button>
  {past.length>0&&<button className="choice" disabled={busy} onClick={()=>{finish(true);window.scrollTo(0,document.body.scrollHeight)}}>대화 마치고 복습</button>}</>}</>}</>
 }
+
